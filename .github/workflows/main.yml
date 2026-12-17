@@ -1,0 +1,80 @@
+name: Deploy Samaritan to MonsterASP.NET
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: SamaritanWeb/package-lock.json
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build Angular PWA (SamaritanWeb)
+        working-directory: SamaritanWeb
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Publish .NET 8 API (SamaritanAPI)
+        run: |
+          dotnet publish SamaritanAPI/SamaritanAPI.csproj -c Release -o publish_out
+
+      - name: Embed Angular PWA into wwwroot
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path publish_out/wwwroot | Out-Null
+          Copy-Item -Recurse -Force SamaritanWeb/dist/samaritan-web/browser/* publish_out/wwwroot/
+          # Never overwrite production secrets or dev config on the server
+          Remove-Item -Force publish_out/appsettings*.json -ErrorAction SilentlyContinue
+
+      - name: Ensure Web Deploy (msdeploy) is available
+        shell: pwsh
+        run: |
+          $msdeploy = "C:\Program Files\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          if (-not (Test-Path $msdeploy)) {
+            choco install webdeploy -y --no-progress
+          }
+          if (-not (Test-Path $msdeploy)) {
+            throw "msdeploy.exe not found after installation."
+          }
+
+      - name: Deploy changed files to MonsterASP.NET via Web Deploy
+        shell: pwsh
+        env:
+          PUBLISH_URL: ${{ secrets.MONSTERASP_PUBLISH_URL }}
+          SITE_NAME: ${{ secrets.MONSTERASP_SITE_NAME }}
+          DEPLOY_USER: ${{ secrets.MONSTERASP_USERNAME }}
+          DEPLOY_PASS: ${{ secrets.MONSTERASP_PASSWORD }}
+        run: |
+          $msdeploy = "C:\Program Files\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          $src = (Resolve-Path "publish_out").Path
+          $destUrl = "https://$($env:PUBLISH_URL):8172/msdeploy.axd?site=$($env:SITE_NAME)"
+
+          & $msdeploy `
+            -verb:sync `
+            "-source:contentPath=$src" `
+            "-dest:contentPath=$($env:SITE_NAME),computerName=$destUrl,userName=$($env:DEPLOY_USER),password=$($env:DEPLOY_PASS),authtype=Basic" `
+            -allowUntrusted `
+            -enableRule:AppOffline `
+            -skip:objectName=filePath,absolutePath="appsettings.*\.json$" `
+            -skip:objectName=dirPath,absolutePath="\\logs$" `
+            -skip:objectName=dirPath,absolutePath="\\wwwroot\\downloads$" `
+            -retryAttempts:3
+
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
