@@ -114,6 +114,9 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -198,18 +201,19 @@ button {
 }
 
 .skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 8px;
+  position: fixed;
+  inset-inline-start: 8px;
+  top: -120px;
   z-index: 100;
   background: var(--brand);
   color: #fff;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
+  transition: top 0.15s ease;
 }
 
 .skip-link:focus {
-  left: 8px;
+  top: 8px;
 }
 
 .back-link {
@@ -553,8 +557,10 @@ form textarea {
 
 .login-layout {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
   display: grid;
-  grid-template-columns: minmax(340px, 1.08fr) minmax(340px, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
 }
 
 .login-story {
@@ -762,6 +768,7 @@ app-shell {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
+  max-width: 100%;
 }
 
 .sidebar {
@@ -886,6 +893,8 @@ app-shell {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .topbar {
@@ -970,6 +979,8 @@ main {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-heading {
@@ -1266,10 +1277,12 @@ main {
 .tabs {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-sm);
   background: var(--surface-soft);
+  max-width: 100%;
 }
 
 .tabs button {
@@ -1296,7 +1309,8 @@ main {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  min-width: 240px;
+  min-width: 0;
+  width: min(100%, 260px);
   color: var(--ink-muted);
 }
 
@@ -1694,7 +1708,9 @@ dialog.editor-dialog form {
     width: 272px;
     z-index: 40;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.2s ease, visibility 0.2s ease;
     box-shadow: var(--shadow-lg);
   }
 
@@ -1705,6 +1721,8 @@ dialog.editor-dialog form {
   .sidebar.mobile-open,
   [dir='rtl'] .sidebar.mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .nav-scrim {
@@ -1759,6 +1777,20 @@ dialog.editor-dialog form {
   .today,
   .breadcrumb > span {
     display: none;
+  }
+
+  thead th,
+  tbody td {
+    padding: 10px 12px;
+    white-space: normal;
+  }
+
+  .dashboard-grid,
+  .detail-grid,
+  .dashboard-grid > *,
+  .detail-grid > * {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 

@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SamaritanAPI.Authentication;
 
@@ -24,17 +25,50 @@ namespace SamaritanAPI.Controllers
             this.userManger = userManger;
         }
 
+        private static readonly HashSet<string> ValidRoles = new(StringComparer.Ordinal)
+        {
+            AppRoles.Administrator,
+            AppRoles.SubLeader,
+            AppRoles.ServantDialler
+        };
+
+        [HttpGet("users")]
+        public async Task<IActionResult> GetUsers()
+        {
+            var users = await userManger.Users
+                .OrderBy(u => u.FullName)
+                .Select(u => new
+                {
+                    id = u.Id,
+                    fullName = u.FullName,
+                    userName = u.UserName,
+                    email = u.Email,
+                    phoneNumber = u.PhoneNumber,
+                    role = u.Role,
+                    status = u.Status
+                })
+                .ToListAsync();
+            return Ok(users);
+        }
+
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] AddOrUpdateAppUserModel model)
         {
-            if(ModelState.IsValid)
+            if (ModelState.IsValid)
             {
-                var existingUser = await userManger.FindByNameAsync(model.UserName);
-                if(existingUser != null)
+                if (!ValidRoles.Contains(model.Role))
                 {
-                    ModelState.AddModelError("", "UserName is already taken");
+                    ModelState.AddModelError("Role", "Invalid role. Choose Administrator, SubLeader, or ServantDialler.");
                     return BadRequest(ModelState);
                 }
+
+                var existingUser = await userManger.FindByNameAsync(model.UserName);
+                if (existingUser != null)
+                {
+                    ModelState.AddModelError("UserName", "Username is already taken.");
+                    return BadRequest(ModelState);
+                }
+
                 // Create a new user
                 var user = new AppUser()
                 {
@@ -47,20 +81,36 @@ namespace SamaritanAPI.Controllers
                     SecurityStamp = Guid.NewGuid().ToString()
                 };
                 var userResult = await userManger.CreateAsync(user, model.Password);
+                if (!userResult.Succeeded)
+                {
+                    foreach (var error in userResult.Errors)
+                        ModelState.AddModelError("", error.Description);
+                    return BadRequest(ModelState);
+                }
+
                 var roleResult = await userManger.AddToRoleAsync(user, model.Role);
-                // If the user is successfully created, return ok
-                if(userResult.Succeeded && roleResult.Succeeded)
+                if (roleResult.Succeeded)
                 {
                     var token = await GenerateToken(model.UserName, user);
-                    return Ok(new { token });
+                    return Ok(new
+                    {
+                        token,
+                        user = new
+                        {
+                            id = user.Id,
+                            fullName = user.FullName,
+                            userName = user.UserName,
+                            email = user.Email,
+                            phoneNumber = user.PhoneNumber,
+                            role = user.Role,
+                            status = user.Status
+                        }
+                    });
                 }
-                // if there are any errors, add them to the modelstate object 
-                //and return the error to the client 
-                foreach(var error in userResult.Errors)
+
+                await userManger.DeleteAsync(user);
+                foreach (var error in roleResult.Errors)
                     ModelState.AddModelError("", error.Description);
-                foreach(var error in roleResult.Errors)
-                    ModelState.AddModelError("", error.Description);
-                // if we got this far, something failed, redisplay form
             }
             return BadRequest(ModelState);
         }

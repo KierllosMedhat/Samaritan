@@ -18,7 +18,7 @@ import { Icon } from '../shared/icon';
       </a>
       <div class="workspace-label">{{i18n.t('shell.workspaceLabel')}}</div>
       <nav [attr.aria-label]="i18n.t('shell.navAria')">
-        @for (link of links; track link.path) {
+        @for (link of visibleLinks(); track link.path) {
           <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: link.path === '/'}" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
             <app-icon [name]="link.icon" />
             <span>{{i18n.t(link.labelKey)}}</span>
@@ -124,14 +124,16 @@ export class Shell {
     return roles.length ? roles.map(r => this.i18n.roleLabel(r)).join(', ') : this.i18n.t('shell.roleFallback');
   });
   readonly links = [
-    { path: '/', labelKey: 'shell.nav.overview', icon: 'grid' },
-    { path: '/requests', labelKey: 'shell.nav.requests', icon: 'clipboard' },
-    { path: '/patients', labelKey: 'shell.nav.patients', icon: 'people' },
-    { path: '/donors', labelKey: 'shell.nav.donors', icon: 'drop' },
-    { path: '/companions', labelKey: 'shell.nav.companions', icon: 'heart' },
-    { path: '/calls', labelKey: 'shell.nav.calls', icon: 'phone' },
-    { path: '/notifications', labelKey: 'shell.nav.alerts', icon: 'bell' },
+    { path: '/', labelKey: 'shell.nav.overview', icon: 'grid', adminOnly: false },
+    { path: '/requests', labelKey: 'shell.nav.requests', icon: 'clipboard', adminOnly: false },
+    { path: '/patients', labelKey: 'shell.nav.patients', icon: 'people', adminOnly: false },
+    { path: '/donors', labelKey: 'shell.nav.donors', icon: 'drop', adminOnly: false },
+    { path: '/companions', labelKey: 'shell.nav.companions', icon: 'heart', adminOnly: false },
+    { path: '/calls', labelKey: 'shell.nav.calls', icon: 'phone', adminOnly: false },
+    { path: '/notifications', labelKey: 'shell.nav.alerts', icon: 'bell', adminOnly: false },
+    { path: '/team', labelKey: 'shell.nav.team', icon: 'userPlus', adminOnly: true },
   ];
+  readonly visibleLinks = computed(() => this.links.filter(l => !l.adminOnly || this.auth.isAdmin()));
   readonly mobileTabs = [
     { path: '/', labelKey: 'shell.nav.overview', icon: 'grid' },
     { path: '/requests', labelKey: 'shell.nav.requests', icon: 'clipboard' },

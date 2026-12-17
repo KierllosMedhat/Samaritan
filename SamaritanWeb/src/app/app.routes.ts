@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth';
+import { adminGuard, authGuard } from './core/auth';
 import { Shell } from './layout/shell';
 
 export const routes: Routes = [
@@ -22,6 +22,7 @@ export const routes: Routes = [
       })),
       { path: 'calls', title: 'Call history · Samaritan', loadComponent: () => import('./pages/calls').then(m => m.Calls) },
       { path: 'notifications', title: 'Alerts · Samaritan', loadComponent: () => import('./pages/notifications').then(m => m.NotificationsPage) },
+      { path: 'team', canActivate: [adminGuard], title: 'Servants · Samaritan', loadComponent: () => import('./pages/team').then(m => m.Team) },
     ]
   },
   { path: '**', redirectTo: '' }

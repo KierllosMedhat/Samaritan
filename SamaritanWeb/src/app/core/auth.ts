@@ -63,6 +63,7 @@ export class Auth {
 }
 
 export const authGuard: CanActivateFn = () => readIdentity(inject(Auth).token()) ? true : inject(Router).createUrlTree(['/login']);
+export const adminGuard: CanActivateFn = () => inject(Auth).isAdmin() ? true : inject(Router).createUrlTree(['/']);
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(Auth);
