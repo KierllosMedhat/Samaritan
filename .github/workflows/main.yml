@@ -66,15 +66,18 @@ jobs:
           $src = (Resolve-Path "publish_out").Path
           $destUrl = "https://$($env:PUBLISH_URL):8172/msdeploy.axd?site=$($env:SITE_NAME)"
 
-          & $msdeploy `
-            -verb:sync `
-            "-source:contentPath=$src" `
-            "-dest:contentPath=$($env:SITE_NAME),computerName=$destUrl,userName=$($env:DEPLOY_USER),password=$($env:DEPLOY_PASS),authtype=Basic" `
-            -allowUntrusted `
-            -enableRule:AppOffline `
-            -skip:objectName=filePath,absolutePath="appsettings.*\.json$" `
-            -skip:objectName=dirPath,absolutePath="\\logs$" `
-            -skip:objectName=dirPath,absolutePath="\\wwwroot\\downloads$" `
-            -retryAttempts:3
+          $msdeployArgs = @(
+            '-verb:sync',
+            "-source:contentPath=$src",
+            "-dest:contentPath=$($env:SITE_NAME),computerName=$destUrl,userName=$($env:DEPLOY_USER),password=$($env:DEPLOY_PASS),authtype=Basic",
+            '-allowUntrusted',
+            '-enableRule:AppOffline',
+            '-skip:objectName=filePath,absolutePath=appsettings.*\.json$',
+            '-skip:objectName=dirPath,absolutePath=\\logs$',
+            '-skip:objectName=dirPath,absolutePath=\\wwwroot\\downloads$',
+            '-retryAttempts:3'
+          )
+
+          & $msdeploy @msdeployArgs
 
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
