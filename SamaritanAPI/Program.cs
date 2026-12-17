@@ -1,13 +1,16 @@
 
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SamaritanAPI.Authentication;
 using SamaritanAPI.Data;
+using SamaritanAPI.Hubs;
 using SamaritanAPI.Repositories;
 using SamaritanAPI.Repositories.Interfaces;
 using SamaritanAPI.Services;
@@ -22,7 +25,34 @@ namespace SamaritanAPI
 
             // Add services to the container.
 
-            builder.Services.AddControllers();
+            builder.Services.AddControllers()
+                .AddJsonOptions(options =>
+                {
+                    options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+                });
+
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddSignalR();
+
+            var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                ?? ["http://localhost:4200", "https://localhost:4200", "http://127.0.0.1:4200", "http://localhost", "https://localhost", "capacitor://localhost"];
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("SamaritanWeb", policy =>
+                {
+                    policy.WithOrigins(allowedOrigins)
+                        .SetIsOriginAllowed(origin =>
+                        {
+                            if (allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase)) return true;
+                            if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                                return uri.IsLoopback || uri.Scheme == "capacitor" || uri.Host.StartsWith("192.168.") || uri.Host.StartsWith("10.");
+                            return false;
+                        })
+                        .AllowAnyHeader()
+                        .AllowAnyMethod()
+                        .AllowCredentials();
+                });
+            });
 
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(c =>
@@ -93,31 +123,75 @@ namespace SamaritanAPI
                     ValidAudience = audience,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
                 };
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/notifications"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    }
+                };
             });
             
             var app = builder.Build();
             
-            // Make Sure Roles Are Added to the database
+            // Apply migrations and ensure roles & initial admin account exist in the database
             using (var scope = app.Services.CreateScope())
             {
+                var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await dbContext.Database.MigrateAsync();
                 var seedingService = scope.ServiceProvider.GetRequiredService<SeedingServices>();
                 await seedingService.SeedingRolesAsync();
+                await seedingService.SeedAdminUserAsync();
             }
             
             // Configure the HTTP request pipeline.
+            var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+            var hasWebBundle = File.Exists(Path.Combine(webRoot, "index.html"));
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
                 app.UseSwaggerUI();
+                if (!hasWebBundle)
+                {
+                    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+                }
+            }
+            else if (builder.Configuration.GetValue("HttpsRedirection:Enabled", false))
+            {
+                app.UseHttpsRedirection();
             }
 
-            app.UseHttpsRedirection();
+            if (hasWebBundle)
+            {
+                var contentTypes = new FileExtensionContentTypeProvider();
+                contentTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
+                contentTypes.Mappings[".webmanifest"] = "application/manifest+json";
+                app.UseDefaultFiles();
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    ContentTypeProvider = contentTypes
+                });
+            }
+
+            app.UseCors("SamaritanWeb");
 
             app.UseAuthentication();
 
             app.UseAuthorization();
 
             app.MapControllers();
+            app.MapHub<NotificationHub>("/hubs/notifications");
+
+            if (hasWebBundle)
+            {
+                app.MapFallbackToFile("index.html");
+            }
 
             app.Run();
         }

@@ -29,5 +29,46 @@ namespace SamaritanAPI.Services
                     await roleManager.CreateAsync(new IdentityRole(AppRoles.ServantDialler));
             }
         }
+
+        public async Task SeedAdminUserAsync()
+        {
+            using (var serviceScope = _scopeFactory.CreateScope())
+            {
+                var services = serviceScope.ServiceProvider;
+                var userManager = services.GetRequiredService<UserManager<AppUser>>();
+                var configuration = services.GetRequiredService<IConfiguration>();
+
+                var existingAdmins = await userManager.GetUsersInRoleAsync(AppRoles.Administrator);
+                if (existingAdmins.Any())
+                    return;
+
+                var userName = configuration["SeedAdmin:UserName"] ?? "admin";
+                var existingUser = await userManager.FindByNameAsync(userName);
+                if (existingUser is not null)
+                {
+                    if (!await userManager.IsInRoleAsync(existingUser, AppRoles.Administrator))
+                        await userManager.AddToRoleAsync(existingUser, AppRoles.Administrator);
+                    return;
+                }
+
+                var admin = new AppUser
+                {
+                    UserName = userName,
+                    FullName = configuration["SeedAdmin:FullName"] ?? "Samaritan Administrator",
+                    Email = configuration["SeedAdmin:Email"] ?? "admin@samaritan.local",
+                    PhoneNumber = configuration["SeedAdmin:PhoneNumber"] ?? "01000000000",
+                    Role = AppRoles.Administrator,
+                    Status = Status.Offline,
+                    SecurityStamp = Guid.NewGuid().ToString()
+                };
+
+                var password = configuration["SeedAdmin:Password"] ?? "Admin@123";
+                var createResult = await userManager.CreateAsync(admin, password);
+                if (createResult.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(admin, AppRoles.Administrator);
+                }
+            }
+        }
     }
 }

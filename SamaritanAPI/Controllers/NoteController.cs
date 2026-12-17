@@ -57,7 +57,7 @@ namespace SamaritanAPI.Controllers
             if(ModelState.IsValid)
             {
                 await noteRepository.CreateNote(note);
-                return CreatedAtAction(nameof(GetNote), new { id = note.Id }, note);
+                return CreatedAtAction(nameof(GetNote), new { noteId = note.Id }, note);
             }
             ModelState.AddModelError("","Invalid Format!");
             return BadRequest(ModelState);

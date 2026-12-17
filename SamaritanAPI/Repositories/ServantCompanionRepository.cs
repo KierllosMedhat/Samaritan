@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SamaritanAPI.Data;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
@@ -40,12 +40,14 @@ namespace SamaritanAPI.Repositories
             var servantCompanion = await context.ServantCompanions.Include(x => x.Notes).FirstOrDefaultAsync(x => x.Id == ServantId);
             if (servantCompanion is null)
                 return new List<Note>();
-            return servantCompanion.Notes;
+            return servantCompanion.Notes ?? new List<Note>();
         }
 
         public async Task UpdateServantCompanion(ServantCompanion servantCompanion)
         {
-            context.ServantCompanions.Update(servantCompanion);
+            var existing = await context.ServantCompanions.FindAsync(servantCompanion.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(servantCompanion);
             await context.SaveChangesAsync();
         }
     }

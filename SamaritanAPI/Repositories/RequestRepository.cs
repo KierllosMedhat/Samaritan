@@ -17,14 +17,21 @@ namespace SamaritanAPI.Repositories
         private readonly ApplicationDbContext context;
         private readonly UserManager<AppUser> userManager;
         private readonly INotificationRepository notificationRepository;
-        public RequestRepository(ApplicationDbContext context, 
+        private readonly IHttpContextAccessor httpContextAccessor;
+        public RequestRepository(ApplicationDbContext context,
             UserManager<AppUser> userManager,
-            INotificationRepository notificationRepository)
+            INotificationRepository notificationRepository,
+            IHttpContextAccessor httpContextAccessor)
         {
             this.notificationRepository = notificationRepository;
             this.context = context;
             this.userManager = userManager;
+            this.httpContextAccessor = httpContextAccessor;
         }
+        private string CurrentActor()
+            => httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "System";
+        private Task<AppUser?> FindAdminAsync()
+            => context.Users.FirstOrDefaultAsync(u => u.Role == AppRoles.Administrator);
         public async Task<IEnumerable<Request>> GetAllRequests()
             => await context.Requests.ToListAsync();
         public async Task<Request?> GetRequest(int requestId)
@@ -37,29 +44,43 @@ namespace SamaritanAPI.Repositories
         {
             try
             {
+                // Reuse the tracked patient; inserting the client navigation graph would
+                // otherwise attempt to insert an existing identity row a second time.
+                var patient = await context.Patients.FindAsync(request.PatientId);
+                if (patient is null || !await context.Donors.AnyAsync(d => d.Id == request.DonorId)
+                    || !await context.ServantCompanions.AnyAsync(c => c.Id == request.ServantCompanionId))
+                    return false;
+                request.Patient = patient;
+                request.Donor = null;
+                request.ServantCompanion = null;
+                request.Diallers.Clear();
+                request.Subleaders.Clear();
                 request.RequestStatus = RequestStatus.Pending;
                 await context.Requests.AddAsync(request);
                 await context.SaveChangesAsync();
-                var admin = context.Users.First(u => u.Role == "Administrator");
-                await notificationRepository.SendNotification(admin.Id, $"{request.Id}: Request Created", $"Request {request.Id} Successfully Created at {DateTime.UtcNow}");
+                var admin = await FindAdminAsync();
+                if (admin is not null)
+                    await notificationRepository.SendNotification(admin.Id, $"{request.Id}: Request Created", $"Request {request.Id} Successfully Created at {DateTime.UtcNow}");
                 await UpdateTimelineAsync(request.Id, "Request Created");
                 return true;
             }
             catch (System.Exception)
             {
                 return false;
-            }}
+            }
+        }
         public async Task<bool> DeleteRequest(int requestId)
         {
-            var request = await context.Requests.FirstAsync(req => req.Id == requestId );
+            var request = await context.Requests.FirstOrDefaultAsync(req => req.Id == requestId);
             if (request == null)
                 return false;
             try
             {
                 context.Requests.Remove(request);
                 await context.SaveChangesAsync();
-                var admin = context.Users.First(u => u.Role == "Administrator");
-                await notificationRepository.SendNotification(admin.Id, $"{requestId}: Request Deleted", $"Request {request.Id} Was Deleted at {DateTime.UtcNow}");
+                var admin = await FindAdminAsync();
+                if (admin is not null)
+                    await notificationRepository.SendNotification(admin.Id, $"{requestId}: Request Deleted", $"Request {request.Id} Was Deleted at {DateTime.UtcNow}");
                 return true;
             }
             catch (System.Exception)
@@ -69,13 +90,12 @@ namespace SamaritanAPI.Repositories
         }
         public async Task<bool> UpdateRequest(Request request)
         {
-            var req = await context.Requests.FirstAsync(req => req.Id == request.Id);
+            var req = await context.Requests.FirstOrDefaultAsync(r => r.Id == request.Id);
             if (req is null)
                 return false;
             try
             {
-                req = request;
-                context.Requests.Update(req);
+                context.Entry(req).CurrentValues.SetValues(request);
                 await context.SaveChangesAsync();
                 return true;
             }
@@ -91,53 +111,56 @@ namespace SamaritanAPI.Repositories
             if (request is null) return false;
 
             // append new action to the timeline
-            request.Timeline += $"[{DateTime.UtcNow}] {action} by: {userManager.GetUserName}\n";
+            request.Timeline += $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC] {action} by: {CurrentActor()}\n";
             await context.SaveChangesAsync();
             return true;
         }
         public async Task<bool> AssignSubleader(int requestId, string subleaderId)
         {
-            var request = await context.Requests.Include(r => r.Subleaders).FirstAsync(r => r.Id == requestId);
-            if (request is null) 
+            var request = await context.Requests.Include(r => r.Subleaders).FirstOrDefaultAsync(r => r.Id == requestId);
+            if (request is null)
                 return false;
-            var leader = await context.Users.FindAsync(subleaderId);
+            var leader = await context.Users.FindAsync(subleaderId) ?? await userManager.FindByNameAsync(subleaderId);
             if(leader == null)
                 return false;
-            request.Subleaders.Add(leader);
-            request.RequestStatus = RequestStatus.SubleaderAssigned; 
+            if (!request.Subleaders.Any(u => u.Id == leader.Id))
+                request.Subleaders.Add(leader);
+            request.RequestStatus = RequestStatus.SubleaderAssigned;
             context.Requests.Update(request);
             await context.SaveChangesAsync();
-            await UpdateTimelineAsync(requestId, $"Subleader (User ID: {subleaderId}) assigned to Request.");
-            await notificationRepository.SendNotification(subleaderId, $"New Request: {requestId}", $"You've been assigned to request {requestId} at {DateTime.UtcNow}");
+            await UpdateTimelineAsync(requestId, $"Subleader ({leader.UserName ?? leader.Id}) assigned to Request.");
+            await notificationRepository.SendNotification(leader.Id, $"New Request: {requestId}", $"You've been assigned to request {requestId} at {DateTime.UtcNow}");
             return true;
         }
         public async Task<bool> AssignDialler(int requestId, string diallerId)
         {
-            var request = await context.Requests.Include(r => r.Diallers).FirstAsync(r => r.Id == requestId);
+            var request = await context.Requests.Include(r => r.Diallers).FirstOrDefaultAsync(r => r.Id == requestId);
             if (request is null)
                 return false;
-            var dialler = await context.Users.FindAsync(diallerId);
+            var dialler = await context.Users.FindAsync(diallerId) ?? await userManager.FindByNameAsync(diallerId);
             if(dialler is null)
                 return false;
-            request.Diallers.Add(dialler);
-            request.RequestStatus = RequestStatus.DiallerAssigned; 
+            if (!request.Diallers.Any(u => u.Id == dialler.Id))
+                request.Diallers.Add(dialler);
+            request.RequestStatus = RequestStatus.DiallerAssigned;
             context.Requests.Update(request);
             await context.SaveChangesAsync();
-            await UpdateTimelineAsync(requestId, $"Dialler (User ID: {diallerId}) assigned to Request.");
-            await notificationRepository.SendNotification(diallerId, $"New Request: {requestId}", $"You've been assigned to request {requestId} at {DateTime.UtcNow}");
+            await UpdateTimelineAsync(requestId, $"Dialler ({dialler.UserName ?? dialler.Id}) assigned to Request.");
+            await notificationRepository.SendNotification(dialler.Id, $"New Request: {requestId}", $"You've been assigned to request {requestId} at {DateTime.UtcNow}");
             return true;
         }
         public async Task<bool> RaiseNoDiallerFound(int requestId)
         {
-            var req = await context.Requests.FirstAsync(req => req.Id == requestId);
+            var req = await context.Requests.FirstOrDefaultAsync(r => r.Id == requestId);
             if(req is null)
                 return false;
             req.RequestStatus = RequestStatus.NoDiallerFound;
             context.Requests.Update(req);
             await context.SaveChangesAsync();
             await UpdateTimelineAsync(requestId, $"Raised No Diallers Found!");
-            var admin = context.Users.First(u => u.Role == "Administrator");
-            await notificationRepository.SendNotification(admin.Id, $"{requestId}: No Diallers Found", $"No Diallers were found for the request {requestId}, at {DateTime.UtcNow}");
+            var admin = await FindAdminAsync();
+            if (admin is not null)
+                await notificationRepository.SendNotification(admin.Id, $"{requestId}: No Diallers Found", $"No Diallers were found for the request {requestId}, at {DateTime.UtcNow}");
             return true;
         }
         public async Task<bool> AssignDonor(int requestId, int donorId)
@@ -150,6 +173,7 @@ namespace SamaritanAPI.Repositories
                 return false;
             request.DonorId = donorId;
             request.Donor = donor;
+            request.RequestStatus = RequestStatus.DonorAssigned;
             context.Requests.Update(request);
             await context.SaveChangesAsync();
             await UpdateTimelineAsync(requestId, $"Donor ({donorId}) assigned to Request");
@@ -165,7 +189,7 @@ namespace SamaritanAPI.Repositories
             context.Requests.Update(request);
             await context.SaveChangesAsync();
             await UpdateTimelineAsync(requestId, $"Raised No Donors Found!");
-            await notificationRepository.NotifySubleaders(requestId, $"{requestId}:No Donor Found", $"No Donor Was Found By Dialler {userManager.GetUserIdAsync} at {DateTime.UtcNow}");
+            await notificationRepository.NotifySubleaders(requestId, $"{requestId}:No Donor Found", $"No Donor Was Found By Dialler {CurrentActor()} at {DateTime.UtcNow}");
             return true;
         }
         public async Task<bool> CloseRequest(int requestId)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,66 @@ namespace SamaritanAPI.Controllers
             this.userManager = userManager;
             this.requestRepository = requestRepository;
             this.notificationRepository = notificationRepository;
+        }
+
+        [HttpGet("me")]
+        public async Task<IActionResult> GetMyNotifications()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+            var notifications = await notificationRepository.GetUserNotifications(userId) ?? Enumerable.Empty<Notification>();
+            var ordered = notifications
+                .OrderByDescending(n => n.SentAt)
+                .ThenByDescending(n => n.Id)
+                .Select(n => new { n.Id, n.UserId, n.Title, n.Body, n.IsRead, n.SentAt });
+            return Ok(ordered);
+        }
+
+        [HttpPut("{id}/read")]
+        public async Task<IActionResult> MarkAsRead(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var notification = await notificationRepository.GetNotificationById(id);
+            if (notification is null)
+                return NotFound();
+            if (!string.IsNullOrEmpty(userId) && notification.UserId != userId)
+                return Forbid();
+            notification.IsRead = true;
+            await notificationRepository.UpdateNotification(notification);
+            return Ok();
+        }
+
+        [HttpPut("read-all")]
+        public async Task<IActionResult> MarkAllAsRead()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+            var notifications = await notificationRepository.GetUserNotifications(userId);
+            if (notifications is not null)
+            {
+                foreach (var item in notifications.Where(n => !n.IsRead))
+                {
+                    item.IsRead = true;
+                    await notificationRepository.UpdateNotification(item);
+                }
+            }
+            return Ok();
+        }
+
+        [HttpPost("test")]
+        public async Task<IActionResult> SendTestNotification([FromBody] NotificationDto? payload = null)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+            var title = string.IsNullOrWhiteSpace(payload?.title) ? "Samaritan Alert" : payload.title;
+            var body = string.IsNullOrWhiteSpace(payload?.body)
+                ? $"Mobile notifications are connected ({DateTime.UtcNow:HH:mm:ss} UTC)."
+                : payload.body;
+            await notificationRepository.SendNotification(userId, title, body);
+            return Ok();
         }
 
         [HttpGet("user/{userId}")]
@@ -73,7 +134,7 @@ namespace SamaritanAPI.Controllers
                 ModelState.AddModelError("","Invalid Format!");
                 return BadRequest(ModelState);
             }
-            var existingNotification = notificationRepository.GetNotificationById(id);
+            var existingNotification = await notificationRepository.GetNotificationById(id);
             if(existingNotification is null)
                 return NotFound();
             await notificationRepository.UpdateNotification(notification);

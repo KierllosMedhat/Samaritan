@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SamaritanAPI.Data;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
@@ -14,6 +14,12 @@ namespace SamaritanAPI.Repositories
 
         public async Task CreateCall(Call call)
         {
+            var donor = await context.Donors.FindAsync(call.DonorId);
+            var dialler = await context.Users.FindAsync(call.ServantDiallerId);
+            if (donor is null || dialler is null)
+                throw new InvalidOperationException("Referenced donor or dialler not found.");
+            call.Donor = donor;
+            call.ServantDialler = dialler;
             await context.Calls.AddAsync(call);
             await context.SaveChangesAsync();
         }
@@ -43,7 +49,9 @@ namespace SamaritanAPI.Repositories
 
         public async Task UpdateCall(Call call)
         {
-            context.Calls.Update(call);
+            var existing = await context.Calls.FindAsync(call.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(call);
             await context.SaveChangesAsync();
         }
     }

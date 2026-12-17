@@ -22,6 +22,36 @@ namespace SamaritanAPI.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AppUserRequest", b =>
+                {
+                    b.Property<string>("DiallersId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("RequestId")
+                        .HasColumnType("int");
+
+                    b.HasKey("DiallersId", "RequestId");
+
+                    b.HasIndex("RequestId");
+
+                    b.ToTable("AppUserRequest");
+                });
+
+            modelBuilder.Entity("AppUserRequest1", b =>
+                {
+                    b.Property<int>("Request1Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubleadersId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Request1Id", "SubleadersId");
+
+                    b.HasIndex("SubleadersId");
+
+                    b.ToTable("AppUserRequest1");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -204,10 +234,14 @@ namespace SamaritanAPI.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int?>("Status")
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<bool>("TwoFactorEnabled")
@@ -350,10 +384,17 @@ namespace SamaritanAPI.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsRead")
                         .HasColumnType("bit");
 
-                    b.Property<string>("Text")
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -494,15 +535,15 @@ namespace SamaritanAPI.Migrations
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 
-                    b.Property<int>("RequestLevel")
+                    b.Property<int>("RequestStatus")
                         .HasColumnType("int");
-
-                    b.Property<string>("RequestTimeline")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("ServantCompanionId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Timeline")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("nBloodBagsReq")
                         .HasColumnType("int");
@@ -555,6 +596,36 @@ namespace SamaritanAPI.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ServantCompanions");
+                });
+
+            modelBuilder.Entity("AppUserRequest", b =>
+                {
+                    b.HasOne("SamaritanAPI.Authentication.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("DiallersId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SamaritanAPI.Models.Request", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AppUserRequest1", b =>
+                {
+                    b.HasOne("SamaritanAPI.Models.Request", null)
+                        .WithMany()
+                        .HasForeignKey("Request1Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SamaritanAPI.Authentication.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("SubleadersId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

@@ -60,7 +60,9 @@ namespace SamaritanAPI.Controllers
         {
             var existingPatient = await patientRepository.GetPatient(id);
             if (existingPatient == null)
-                NotFound();
+                return NotFound();
+            if (id != patient.Id)
+                return BadRequest();
             if(!ModelState.IsValid)
             {
                 ModelState.AddModelError("","Invalid Format!");

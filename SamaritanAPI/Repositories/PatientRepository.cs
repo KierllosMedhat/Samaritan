@@ -36,7 +36,9 @@ namespace SamaritanAPI.Repositories
 
         public async Task UpdatePatient(Patient patient)
         {
-            context.Patients.Update(patient);
+            var existing = await context.Patients.FindAsync(patient.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(patient);
             await context.SaveChangesAsync();
         }
 

@@ -49,7 +49,7 @@ namespace SamaritanAPI.Controllers
                     return BadRequest();
                 return Ok();
             }
-            return BadRequest();
+            return BadRequest(ModelState);
         }
 
         [HttpPut("id")]
@@ -62,7 +62,7 @@ namespace SamaritanAPI.Controllers
                     return BadRequest();
                 return Ok();
             }
-            return BadRequest();
+            return BadRequest(ModelState);
         }
 
         [HttpDelete("id")]

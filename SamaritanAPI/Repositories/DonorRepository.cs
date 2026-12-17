@@ -34,7 +34,9 @@ namespace SamaritanAPI.Repositories
 
         public async Task UpdateDonor(Donor donor)
         {
-            context.Donors.Update(donor);
+            var existing = await context.Donors.FindAsync(donor.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(donor);
             await context.SaveChangesAsync();
         }
     }

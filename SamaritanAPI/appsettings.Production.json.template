@@ -1,0 +1,35 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "HttpsRedirection": {
+    "Enabled": true
+  },
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=YOUR_MONSTERASP_DB_HOST;Database=YOUR_DB_NAME;User Id=YOUR_DB_USER;Password=YOUR_DB_PASSWORD;TrustServerCertificate=True;Encrypt=False"
+  },
+  "Jwt": {
+    "ValidIssuer": "https://YOUR_SITE.runasp.net",
+    "ValidAudiences": "https://YOUR_SITE.runasp.net",
+    "Secret": "REPLACE_WITH_64_RANDOM_CHARACTERS_BEFORE_GOING_LIVE_0123456789ABCDEF"
+  },
+  "Cors": {
+    "AllowedOrigins": [
+      "https://YOUR_SITE.runasp.net",
+      "http://localhost",
+      "https://localhost",
+      "capacitor://localhost"
+    ]
+  },
+  "SeedAdmin": {
+    "UserName": "admin",
+    "FullName": "Samaritan Administrator",
+    "Email": "admin@samaritan.org",
+    "PhoneNumber": "01000000000",
+    "Password": "ChangeMe_Admin@2026"
+  }
+}

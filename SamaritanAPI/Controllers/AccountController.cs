@@ -51,7 +51,7 @@ namespace SamaritanAPI.Controllers
                 // If the user is successfully created, return ok
                 if(userResult.Succeeded && roleResult.Succeeded)
                 {
-                    var token = GenerateToken(model.UserName, user);
+                    var token = await GenerateToken(model.UserName, user);
                     return Ok(new { token });
                 }
                 // if there are any errors, add them to the modelstate object 
@@ -65,6 +65,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest(ModelState);
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginModel model)
         {
@@ -75,7 +76,7 @@ namespace SamaritanAPI.Controllers
                 {
                     if(await userManger.CheckPasswordAsync(user, model.Password))
                     {
-                        var token = GenerateToken(model.UserName, user);
+                        var token = await GenerateToken(model.UserName, user);
                         return Ok(new { token });
                     }
                 }
@@ -99,6 +100,7 @@ namespace SamaritanAPI.Controllers
             var userRoles = await userManger.GetRolesAsync(user);
             var claims = new List<Claim>
             {
+                new(ClaimTypes.NameIdentifier, user.Id),
                 new(ClaimTypes.Name, userName)
             };
             claims.AddRange(userRoles.Select(role => new Claim(ClaimTypes.Role, role)));

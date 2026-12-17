@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SamaritanAPI.Data;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
@@ -14,7 +14,11 @@ namespace SamaritanAPI.Repositories
 
         public async Task CreateNote(Note note)
         {
-           await context.Notes.AddAsync(note);
+            var donor = await context.Donors.FindAsync(note.DonorId);
+            if (donor is null)
+                throw new InvalidOperationException("Referenced donor not found.");
+            note.Donor = donor;
+            await context.Notes.AddAsync(note);
             await context.SaveChangesAsync();
         }
 
@@ -37,7 +41,9 @@ namespace SamaritanAPI.Repositories
 
         public async Task UpdateNote(Note note)
         {
-            context.Notes.Update(note);
+            var existing = await context.Notes.FindAsync(note.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(note);
             await context.SaveChangesAsync();
         }
     }

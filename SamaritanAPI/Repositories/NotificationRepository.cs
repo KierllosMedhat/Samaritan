@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using SamaritanAPI.Authentication;
 using SamaritanAPI.Data;
+using SamaritanAPI.Hubs;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
 
@@ -11,11 +13,16 @@ namespace SamaritanAPI.Repositories
     {
         private readonly ApplicationDbContext context;
         private readonly UserManager<AppUser> userManager;
+        private readonly IHubContext<NotificationHub> hubContext;
 
-        public NotificationRepository(ApplicationDbContext context, UserManager<AppUser> userManager)
+        public NotificationRepository(
+            ApplicationDbContext context,
+            UserManager<AppUser> userManager,
+            IHubContext<NotificationHub> hubContext)
         {
             this.context = context;
             this.userManager = userManager;
+            this.hubContext = hubContext;
         }
 
         public async Task CreateNotification(Notification notification)
@@ -45,7 +52,10 @@ namespace SamaritanAPI.Repositories
 
         public async Task NotifyAll(int requestId, string title, string body)
         {
-            var request = await context.Requests.FirstAsync(req => req.Id == requestId);
+            var request = await context.Requests
+                .Include(r => r.Diallers)
+                .Include(r => r.Subleaders)
+                .FirstOrDefaultAsync(req => req.Id == requestId);
             if(request is null)
                 return;
             foreach(AppUser user in request.Diallers)
@@ -54,21 +64,25 @@ namespace SamaritanAPI.Repositories
             foreach(AppUser user in request.Subleaders)
                 await SendNotification(user.Id,title,body); 
 
-            var admin = context.Users.First(u => u.Role == "Administrator");
-            await SendNotification(admin.Id, title, body);
+            var admin = await context.Users.FirstOrDefaultAsync(u => u.Role == AppRoles.Administrator);
+            if (admin is not null)
+                await SendNotification(admin.Id, title, body);
         }
 
         public async Task NotifySubleaders(int requestId, string title, string body)
         {
-            var request = await context.Requests.FirstAsync(req => req.Id == requestId);
+            var request = await context.Requests
+                .Include(r => r.Subleaders)
+                .FirstOrDefaultAsync(req => req.Id == requestId);
             if(request is null)
                 return;
 
             foreach(AppUser user in request.Subleaders)
                 await SendNotification(user.Id,title,body); 
 
-            var admin = context.Users.First(u => u.Role == "Administrator");
-            await SendNotification(admin.Id, title, body);
+            var admin = await context.Users.FirstOrDefaultAsync(u => u.Role == AppRoles.Administrator);
+            if (admin is not null)
+                await SendNotification(admin.Id, title, body);
         }
 
         public async Task SendNotification(string userId, string title, string body)
@@ -85,12 +99,22 @@ namespace SamaritanAPI.Repositories
                 IsRead = false
             };
             await CreateNotification(notification);
-            await context.SaveChangesAsync();
+            await hubContext.Clients.User(userId).SendAsync("ReceiveNotification", new
+            {
+                id = notification.Id,
+                userId = notification.UserId,
+                title = notification.Title,
+                body = notification.Body,
+                isRead = notification.IsRead,
+                sentAt = notification.SentAt
+            });
         }
 
         public async Task UpdateNotification(Notification notification)
         {
-            context.Notifications.Update(notification);
+            var existing = await context.Notifications.FindAsync(notification.Id);
+            if (existing is null) return;
+            context.Entry(existing).CurrentValues.SetValues(notification);
             await context.SaveChangesAsync();
         }
     }

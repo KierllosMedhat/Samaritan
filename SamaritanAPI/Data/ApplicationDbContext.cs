@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SamaritanAPI.Authentication;
 using SamaritanAPI.Models;
@@ -43,6 +43,15 @@ namespace SamaritanAPI.Data
                modelBuilder.Entity<Call>() // store the CallResponse as String in the
                     .Property(d => d.CallResponse)// database instead of int values
                     .HasConversion<string>();
+
+               // Request <-> AppUser many-to-many assignments
+               modelBuilder.Entity<Request>()
+                    .HasMany(r => r.Diallers)
+                    .WithMany();
+
+               modelBuilder.Entity<Request>()
+                    .HasMany(r => r.Subleaders)
+                    .WithMany();
 
           }
      }
