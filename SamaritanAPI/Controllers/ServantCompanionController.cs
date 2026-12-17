@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SamaritanAPI.Authentication;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
 
@@ -58,7 +59,7 @@ namespace SamaritanAPI.Controllers
             if(ModelState.IsValid)
             {
                 await servantCompanionRepository.CreateServantCompanion(servantCompanion);
-                return Ok();
+                return CreatedAtAction(nameof(GetServantCompanion), new { id = servantCompanion.Id }, servantCompanion);
             }
             ModelState.AddModelError("","Invalid Format!");
             return BadRequest(ModelState);
@@ -81,6 +82,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest(ModelState);
         }
 
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteServantCompanion(int id)
         {

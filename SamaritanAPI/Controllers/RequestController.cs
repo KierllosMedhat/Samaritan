@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SamaritanAPI.Authentication;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
 
@@ -47,7 +48,7 @@ namespace SamaritanAPI.Controllers
                 bool requestCreated = await requestRepository.CreateRequest(request);
                 if(!requestCreated)
                     return BadRequest();
-                return Ok();
+                return Ok(request);
             }
             return BadRequest(ModelState);
         }
@@ -65,6 +66,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest(ModelState);
         }
 
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpDelete("id")]
         public async Task<ActionResult> DeleteRequest(int id)
         {
@@ -105,6 +107,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest();
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPut("assign-subleader/{requestId}/{subleaderId}")]
         public async Task<ActionResult> AssignSubleader(int requestId, string subleaderId)
         {
@@ -118,6 +121,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest();
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPut("assign-dialler/{requestId}/{diallerId}")]
         public async Task<ActionResult> AssignDialler(int requestId, string diallerId)
         {
@@ -131,6 +135,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest();
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPut("{id}/no-dialler-found")]
         public async Task<ActionResult> RaiseNoDiallerFound(int id)
         {
@@ -163,7 +168,7 @@ namespace SamaritanAPI.Controllers
             return NotFound();
         }
         
-        [Authorize(Roles = "Administrator")]
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpPut("{id}/close-request")]
         public async Task<ActionResult> CloseRequest(int id)
         {

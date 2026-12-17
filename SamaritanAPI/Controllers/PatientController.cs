@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SamaritanAPI.Authentication;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
 
@@ -72,6 +73,7 @@ namespace SamaritanAPI.Controllers
             return Ok();
         }
 
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletePatient(int id)
         {

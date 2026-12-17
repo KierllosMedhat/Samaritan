@@ -41,6 +41,7 @@ export class Auth {
   readonly token = signal<string | null>(readStoredToken());
   readonly identity = computed(() => readIdentity(this.token()));
   readonly isAdmin = computed(() => this.identity()?.roles.includes('Administrator') ?? false);
+  readonly isLeader = computed(() => this.isAdmin() || (this.identity()?.roles.includes('SubLeader') ?? false));
 
   async login(userName: string, password: string): Promise<void> {
     const result = await this.api.post<{ token: string }>('Account/login', { userName, password });

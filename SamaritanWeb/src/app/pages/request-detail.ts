@@ -82,28 +82,32 @@ import { Icon } from '../shared/icon';
               </label>
               <button class="button primary full" [disabled]="busy() || !donorId">{{i18n.t('requestDetail.assignDonorBtn')}}</button>
             </form>
-            <div class="divider"></div>
-            <form (ngSubmit)="assignTeam(r.id)">
-              <label>
-                {{i18n.t('requestDetail.teamRole')}}
-                <select name="role" [(ngModel)]="teamRole">
-                  <option value="subleader">{{i18n.t('requestDetail.roleSubleader')}}</option>
-                  <option value="dialler">{{i18n.t('requestDetail.roleDialler')}}</option>
-                </select>
-              </label>
-              <label>
-                {{i18n.t('requestDetail.teamMember')}}
-                <input name="teamMember" [(ngModel)]="teamMember" required [placeholder]="i18n.t('requestDetail.teamMemberPlaceholder')" />
-              </label>
-              <button class="button secondary full" [disabled]="busy() || !teamMember.trim()">{{i18n.t('requestDetail.assignTeamBtn')}}</button>
-            </form>
+            @if (auth.isLeader()) {
+              <div class="divider"></div>
+              <form (ngSubmit)="assignTeam(r.id)">
+                <label>
+                  {{i18n.t('requestDetail.teamRole')}}
+                  <select name="role" [(ngModel)]="teamRole">
+                    <option value="subleader">{{i18n.t('requestDetail.roleSubleader')}}</option>
+                    <option value="dialler">{{i18n.t('requestDetail.roleDialler')}}</option>
+                  </select>
+                </label>
+                <label>
+                  {{i18n.t('requestDetail.teamMember')}}
+                  <input name="teamMember" [(ngModel)]="teamMember" required [placeholder]="i18n.t('requestDetail.teamMemberPlaceholder')" />
+                </label>
+                <button class="button secondary full" [disabled]="busy() || !teamMember.trim()">{{i18n.t('requestDetail.assignTeamBtn')}}</button>
+              </form>
+            }
             <div class="divider"></div>
             <button class="button secondary full" [disabled]="busy()" (click)="action(r.id + '/no-donor-found', 'requestDetail.msgNoDonor')">
               {{i18n.t('requestDetail.escalateNoDonor')}}
             </button>
-            <button class="button secondary full spaced" [disabled]="busy()" (click)="action(r.id + '/no-dialler-found', 'requestDetail.msgNoDialler')">
-              {{i18n.t('requestDetail.escalateNoDialler')}}
-            </button>
+            @if (auth.isLeader()) {
+              <button class="button secondary full spaced" [disabled]="busy()" (click)="action(r.id + '/no-dialler-found', 'requestDetail.msgNoDialler')">
+                {{i18n.t('requestDetail.escalateNoDialler')}}
+              </button>
+            }
             @if (auth.isAdmin()) {
               <div class="divider"></div>
               <button class="button primary full" [disabled]="busy()" (click)="action(r.id + '/close-request', 'requestDetail.msgCompleted')">

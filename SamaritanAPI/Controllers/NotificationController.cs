@@ -32,6 +32,13 @@ namespace SamaritanAPI.Controllers
             this.notificationRepository = notificationRepository;
         }
 
+        private bool IsOwnerOrAdmin(string targetUserId)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            return User.IsInRole(AppRoles.Administrator)
+                || (!string.IsNullOrEmpty(currentUserId) && string.Equals(currentUserId, targetUserId, StringComparison.Ordinal));
+        }
+
         [HttpGet("me")]
         public async Task<IActionResult> GetMyNotifications()
         {
@@ -49,11 +56,10 @@ namespace SamaritanAPI.Controllers
         [HttpPut("{id}/read")]
         public async Task<IActionResult> MarkAsRead(int id)
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var notification = await notificationRepository.GetNotificationById(id);
             if (notification is null)
                 return NotFound();
-            if (!string.IsNullOrEmpty(userId) && notification.UserId != userId)
+            if (!IsOwnerOrAdmin(notification.UserId))
                 return Forbid();
             notification.IsRead = true;
             await notificationRepository.UpdateNotification(notification);
@@ -95,6 +101,8 @@ namespace SamaritanAPI.Controllers
         [HttpGet("user/{userId}")]
         public async Task<IActionResult> GetUserNotifications(string userId)
         {
+            if (!IsOwnerOrAdmin(userId))
+                return Forbid();
             var notifications = await notificationRepository.GetUserNotifications(userId);
             if (notifications is null)
             {
@@ -111,9 +119,12 @@ namespace SamaritanAPI.Controllers
             {
                 return NotFound();
             }
+            if (!IsOwnerOrAdmin(notification.UserId))
+                return Forbid();
             return Ok(notification);
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPost]
         public async Task<IActionResult> CreateNotification([FromBody] Notification notification)
         {
@@ -137,6 +148,8 @@ namespace SamaritanAPI.Controllers
             var existingNotification = await notificationRepository.GetNotificationById(id);
             if(existingNotification is null)
                 return NotFound();
+            if (!IsOwnerOrAdmin(existingNotification.UserId))
+                return Forbid();
             await notificationRepository.UpdateNotification(notification);
             return Ok();
         }
@@ -149,10 +162,13 @@ namespace SamaritanAPI.Controllers
             {
                 return NotFound();
             }
+            if (!IsOwnerOrAdmin(notification.UserId))
+                return Forbid();
             await notificationRepository.DeleteNotification(notificationId);
             return Ok();
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPost("send/{userId}")]
         public async Task<IActionResult> SendNotification(string userId, [FromBody] NotificationDto notification)
         {
@@ -169,6 +185,7 @@ namespace SamaritanAPI.Controllers
             return Ok();
         }
 
+        [Authorize(Roles = $"{AppRoles.Administrator},{AppRoles.SubLeader}")]
         [HttpPut("notify-all/{requestId}")]
         public async Task<IActionResult> NotifyAll(int requestId, [FromBody] NotificationDto notification)
         {

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SamaritanAPI.Authentication;
 using SamaritanAPI.Data;
 using SamaritanAPI.Models;
 using SamaritanAPI.Repositories.Interfaces;
@@ -80,6 +81,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest(ModelState);
         }
 
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpDelete("{callId}")]
         public async Task<ActionResult> DeleteCall(int callId)
         {

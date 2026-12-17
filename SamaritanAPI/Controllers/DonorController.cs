@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SamaritanAPI.Authentication;
 using SamaritanAPI.Models;
 using SamaritanAPI.Models.DTOs;
 using SamaritanAPI.Repositories.Interfaces;
@@ -68,6 +69,7 @@ namespace SamaritanAPI.Controllers
             return BadRequest(ModelState);
         }
 
+        [Authorize(Roles = AppRoles.Administrator)]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteDonor(int id)
         {
