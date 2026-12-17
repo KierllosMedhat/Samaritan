@@ -86,6 +86,7 @@ namespace SamaritanAPI
             builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
             builder.Services.AddScoped<IPatientRepository, PatientRepository>();
             builder.Services.AddScoped<IDonorRepository, DonorRepository>();
+            builder.Services.AddScoped<DonorExcelImportService>();
             builder.Services.AddScoped<IServantCompanionRepository, ServantCompanionRepository>();
             builder.Services.AddScoped<IRequestRepository, RequestRepository>();
 

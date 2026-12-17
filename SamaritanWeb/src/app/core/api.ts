@@ -52,6 +52,7 @@ export class Api {
   }
 
   get<T>(path: string): Promise<T> { return firstValueFrom(this.http.get<T>(this.url(path))); }
+  getBlob(path: string): Promise<Blob> { return firstValueFrom(this.http.get(this.url(path), { responseType: 'blob' })); }
   post<T = void>(path: string, body: unknown = {}): Promise<T> { return firstValueFrom(this.http.post<T>(this.url(path), body)); }
   put(path: string, body: unknown = {}): Promise<void> { return firstValueFrom(this.http.put<void>(this.url(path), body)); }
 }

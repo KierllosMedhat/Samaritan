@@ -2,16 +2,18 @@ import { Component, computed, ElementRef, inject, signal, viewChild } from '@ang
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Api, errorMessage } from '../core/api';
+import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { BLOOD_GROUPS } from '../core/models';
 import { Icon } from '../shared/icon';
 import { DIRECTORY_CONFIG, Field } from './directory-config';
+import { DonorImport, ImportCommitResult } from './donor-import';
 
 interface DirectoryRecord { id: number; name: string; phoneNumber: string; [key: string]: unknown; }
 
 @Component({
   selector: 'app-directory',
-  imports: [FormsModule, ReactiveFormsModule, Icon],
+  imports: [FormsModule, ReactiveFormsModule, Icon, DonorImport],
   template: `
     <div class="page-heading">
       <div>
@@ -19,9 +21,16 @@ interface DirectoryRecord { id: number; name: string; phoneNumber: string; [key:
         <h1>{{i18n.t(config.titleKey)}}</h1>
         <p class="muted">{{i18n.t(config.descriptionKey)}}</p>
       </div>
-      <button class="button primary" (click)="edit()">
-        <app-icon name="plus" />{{i18n.t('directory.add', { entity: i18n.t(config.singularKey) })}}
-      </button>
+      <div class="heading-actions">
+        @if (kind === 'donors' && auth.isAdmin()) {
+          <button class="button secondary" data-testid="open-excel-import-btn" (click)="openImport()">
+            <app-icon name="upload" />{{i18n.t('donorImport.button')}}
+          </button>
+        }
+        <button class="button primary" (click)="edit()">
+          <app-icon name="plus" />{{i18n.t('directory.add', { entity: i18n.t(config.singularKey) })}}
+        </button>
+      </div>
     </div>
     @if (success()) {
       <div class="alert success" role="status">{{success()}}</div>
@@ -161,10 +170,15 @@ interface DirectoryRecord { id: number; name: string; phoneNumber: string; [key:
         </div>
       </form>
     </dialog>
+
+    @if (kind === 'donors' && auth.isAdmin()) {
+      <app-donor-import #donorImport (imported)="onImported($event)" />
+    }
   `
 })
 export class Directory {
   private readonly api = inject(Api);
+  readonly auth = inject(Auth);
   readonly i18n = inject(I18n);
   readonly kind = inject(ActivatedRoute).snapshot.data['kind'] as string;
   readonly config = DIRECTORY_CONFIG[this.kind];
@@ -177,6 +191,7 @@ export class Directory {
   readonly query = signal('');
   readonly page = signal(0);
   readonly editor = viewChild.required<ElementRef<HTMLDialogElement>>('editor');
+  readonly donorImport = viewChild<DonorImport>('donorImport');
   editing: DirectoryRecord | null = null;
   readonly form = new FormGroup<Record<string, FormControl<string | number | boolean | null>>>({});
   readonly filtered = computed(() =>
@@ -239,6 +254,12 @@ export class Directory {
 
   close(): void { this.editor().nativeElement.close(); }
   onCancel(event: Event): void { if (this.saving()) event.preventDefault(); }
+  openImport(): void { this.donorImport()?.open(); }
+
+  async onImported(res: ImportCommitResult): Promise<void> {
+    this.success.set(this.i18n.t('donorImport.doneBanner', { created: res.created, updated: res.updated }));
+    await this.load();
+  }
 
   validationMessage(field: Field): string {
     if (field.pattern) return field.hintKey ? this.i18n.t(field.hintKey) : this.i18n.t('directory.errInvalidValue');
